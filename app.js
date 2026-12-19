@@ -28,8 +28,8 @@
   };
   const lastRun = { me: '', them: '' };
   const running = { voice: null, me: null, them: null, next: null };
-  let key = '';
-  let model = TWEngine.MODELS[0][0];
+  let choice = TWEngine.MODELS[0]; // [provider, model id, name, note]
+  let key = '';                    // the key for the chosen provider
   let sample = null;
   let sampleState = 'pending'; // pending | ready | none
   let granted = false;         // true once a request has gone through
@@ -52,16 +52,21 @@
       if (saved.tone === 'polite' || saved.tone === 'friend') state.tone = saved.tone;
       if (typeof saved.auto === 'boolean') state.auto = saved.auto;
       if (TW_PHRASES.some((g) => g.id === saved.cat)) state.cat = saved.cat;
-      key = hosted ? '' : String(localStorage.getItem('tw-talk-key') || '');
       const savedModel = localStorage.getItem('tw-talk-model');
-      if (TWEngine.MODELS.some((m) => m[0] === savedModel)) model = savedModel;
+      choice = TWEngine.MODELS.find((m) => m[1] === savedModel) || TWEngine.MODELS[0];
+      key = hosted ? '' : readKey();
     } catch (e) { /* ignore */ }
+  }
+  // Each service keeps its own key, so switching AI does not send a key to the wrong place.
+  const keyName = () => 'tw-talk-key-' + choice[0];
+  function readKey() {
+    try { return String(localStorage.getItem(keyName()) || ''); } catch (e) { return ''; }
   }
   function storeKey(value) {
     key = String(value || '').trim();
     try {
-      if (key) localStorage.setItem('tw-talk-key', key);
-      else localStorage.removeItem('tw-talk-key');
+      if (key) localStorage.setItem(keyName(), key);
+      else localStorage.removeItem(keyName());
     } catch (e) { /* the key then lasts until the page closes */ }
   }
 
@@ -224,7 +229,7 @@
   async function ask(kind, input, audio, signal) {
     const prompt = TWPrompts.build(kind, input, { tone: state.tone, scene: state.scene, history: state.history });
     let text;
-    if (key) text = await TWEngine.chat({ key, model, prompt, audio, signal });
+    if (key) text = await TWEngine.chat({ provider: choice[0], key, model: choice[1], prompt, audio, signal });
     else {
       const answer = await sample(prompt, { modelTier: 'default', signal });
       text = answer && answer.text;
@@ -235,6 +240,7 @@
     const code = error && error.code;
     if (code === 'bad_key') return '鍵が正しくないようです。「設定と使い方」で入れ直してください。';
     if (code === 'no_credit') return 'OpenRouter の残高が足りません。残高を足してから、もう一度押してください。';
+    if (code === 'rate_limited' && choice[0] === 'google') return '無料で使える回数の上限に当たりました。少し待つか、「設定と使い方」で別の AI を選んでください。';
     if (code === 'model_refused') return 'この AI は今は使えませんでした。「設定と使い方」で別の AI を選んでください。';
     if (code === 'not_granted') return 'Claude に聞く許可がありません。ページを開き直して、許可を選んでください。';
     if (code === 'rate_limited') return '混み合っています。少し待ってから、もう一度押してください。';
@@ -444,13 +450,15 @@
     $('tone-friend').checked = state.tone === 'friend';
     const select = $('or-model');
     select.replaceChildren();
-    for (const [id, name] of TWEngine.MODELS) {
-      const option = el('option', null, name);
-      option.value = id;
+    for (const entry of TWEngine.MODELS) {
+      const option = el('option', null, entry[2]);
+      option.value = entry[1];
       select.append(option);
     }
-    select.value = model;
-    $('or-model-note').textContent = (TWEngine.MODELS.find((m) => m[0] === model) || TWEngine.MODELS[0])[2];
+    select.value = choice[1];
+    $('or-model-note').textContent = choice[3];
+    $('key-label').textContent = choice[0] === 'google' ? 'Google の鍵（無料で作れます）' : 'OpenRouter の鍵（有料）';
+    $('or-key').placeholder = choice[0] === 'google' ? 'Google AI Studio で作った鍵' : 'sk-or-...';
   }
 
   // ---------- wiring ----------
@@ -522,9 +530,11 @@
     });
     $('key-clear').addEventListener('click', () => { storeKey(''); renderStatus(); flash('鍵を消しました。'); });
     $('or-model').addEventListener('change', (event) => {
-      model = event.target.value;
-      try { localStorage.setItem('tw-talk-model', model); } catch (e) { /* ignore */ }
+      choice = TWEngine.MODELS.find((m) => m[1] === event.target.value) || TWEngine.MODELS[0];
+      try { localStorage.setItem('tw-talk-model', choice[1]); } catch (e) { /* ignore */ }
+      key = readKey();
       renderControls();
+      renderStatus();
     });
     $('reset').addEventListener('click', () => {
       state.history = [];

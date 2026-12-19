@@ -343,17 +343,17 @@ input[type="password"], select {
     <section class="panel settings" id="settings" aria-labelledby="settings-title">
       <h2 id="settings-title">設定と使い方</h2>
       <div class="keybox">
-        <label for="or-key">OpenRouter の鍵（声で使うときに必要）</label>
-        <input type="password" id="or-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-or-...">
+        <label for="or-model">使う AI</label>
+        <select id="or-model"></select>
+        <p class="hint" id="or-model-note"></p>
+        <label for="or-key" id="key-label">鍵</label>
+        <input type="password" id="or-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="">
         <div class="row">
           <button type="button" class="primary" id="key-save">鍵を保存</button>
           <button type="button" class="ghost" id="key-clear" hidden>鍵を消す</button>
         </div>
         <p class="hint" id="key-state"></p>
-        <p class="hint">鍵はこの端末の中だけに保存され、OpenRouter にだけ送られます。</p>
-        <label for="or-model">使う AI</label>
-        <select id="or-model"></select>
-        <p class="hint" id="or-model-note"></p>
+        <p class="hint">鍵はこの端末の中だけに保存され、選んだ AI のサービスにだけ送られます。</p>
       </div>
       <label><input type="checkbox" id="auto" checked> 入力が止まったら自動で訳す</label>
       <fieldset>
