@@ -10,7 +10,7 @@ const TWListen = (() => {
     constructor(rate, options) {
       const o = options || {};
       this.rate = rate;
-      this.silenceMs = o.silenceMs || 1300; // quiet after speech that ends the turn
+      this.silenceMs = o.silenceMs || 850;  // quiet after speech that ends the turn
       this.maxMs = o.maxMs || 20000;        // longest turn
       this.waitMs = o.waitMs || 8000;       // stop waiting if nobody speaks
       this.blocks = [];
@@ -103,7 +103,8 @@ const TWListen = (() => {
   let live = null;
 
   // Call straight from a tap. handlers: { onLevel(level, heard), onAuto(verdict) }
-  async function start(handlers) {
+  // options: { silenceMs } how long a pause ends the turn.
+  async function start(handlers, options) {
     if (live) return;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     const context = new AudioCtx();
@@ -122,7 +123,7 @@ const TWListen = (() => {
     const node = context.createScriptProcessor(4096, 1, 1);
     const silent = context.createGain();
     silent.gain.value = 0;
-    const take = new Take(context.sampleRate);
+    const take = new Take(context.sampleRate, options);
     const session = { context, stream, source, node, take, ended: false };
     live = session;
     node.onaudioprocess = (event) => {
@@ -149,7 +150,8 @@ const TWListen = (() => {
     for (const track of session.stream.getTracks()) track.stop();
     try { await session.context.close(); } catch (e) { /* ignore */ }
     const take = session.take;
-    return { base64: toBase64(take.wav()), seconds: take.seconds(), heard: take.heard, peak: take.peak };
+    // tailMs: how long the recording kept running after the last sound, so the page can time from the end of speech.
+    return { base64: toBase64(take.wav()), seconds: take.seconds(), heard: take.heard, peak: take.peak, tailMs: take.heard ? take.quietMs : 0 };
   }
 
   return { supported, start, stop, isLive: () => !!live, Take, toBase64 };

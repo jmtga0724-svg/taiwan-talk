@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<title>台湾で話す</title>
-<meta name="claude:search" content="日本語で言いたいことを台湾華語にして、声調つきのカタカナですぐ読めるようにする会話ツール。ボタンを押して話すと、相手の言葉を日本語の意味にして、返事の候補を3つ出す。食事、移動、買い物などの定番フレーズ集つき。旅行会話、指さし会話帳、中国語の読み方ガイド。">
+<title>Reply Lab 世界で話す</title>
+<meta name="claude:search" content="日本語で言いたいことを相手の言葉にして、カタカナの読みですぐ声に出せるようにする会話ツール。台湾華語、英語、韓国語など19の言語を選べる。ボタンを押して話すと、相手の言葉を日本語の意味にして、返事の候補を3つ出す。台湾の定番フレーズ集つき。旅行会話、通訳、発音ガイド。">
 <style>
 /* Same look as the Reply Lab iPhone app's first screen: plain system background
    with a faint blue glow, one material card for the main action (big title, capsule
@@ -334,6 +334,16 @@ details li { margin: 4px 0; }
 .meter { flex: 1; height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; }
 .meter span { display: block; height: 100%; width: 0; background: var(--stop); }
 .hosted .panel.voice, .hosted .keybox { display: none; }
+.langbar { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; }
+.langbar label { font-size: 1.0625rem; font-weight: 600; white-space: nowrap; }
+.langbar .hint { grid-column: 1 / -1; }
+.field { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.field label, .field .legend { margin: 0; min-height: 0; font-weight: 600; font-size: 0.9375rem; }
+.word.stack { flex-direction: column; align-items: flex-start; gap: 0; }
+.syls { display: inline-flex; align-items: flex-end; gap: 1px; }
+.syls .syl { min-width: 0; }
+.syl b.strong { color: var(--teal); }
+.timing { font-variant-numeric: tabular-nums; }
 .keybox { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .keybox label { font-weight: 600; font-size: 0.9375rem; min-height: 0; }
 input[type="password"], select {
@@ -362,12 +372,12 @@ input[type="password"], select {
       <h1>Reply Lab</h1>
       <p class="route">
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.500 5.7 12 3Z"/></svg>
-        台湾で話す
+        <span id="route-name">台湾華語で話す</span>
       </p>
     </div>
     <nav class="tabs" role="tablist" aria-label="画面の切り替え">
       <button type="button" id="tab-talk" role="tab" aria-selected="true" aria-controls="view-talk">会話</button>
-      <button type="button" id="tab-book" role="tab" aria-selected="false" aria-controls="view-book">定番フレーズ</button>
+      <button type="button" id="tab-book" role="tab" aria-selected="false" aria-controls="view-book">定番（台湾）</button>
     </nav>
   </div>
 </header>
@@ -376,10 +386,16 @@ input[type="password"], select {
   <div class="view" id="view-talk" role="tabpanel" aria-labelledby="tab-talk">
     <p class="status pending" id="status">準備中です。定番フレーズはすぐ使えます。</p>
 
+    <div class="langbar">
+      <label for="lang">相手の言葉</label>
+      <select id="lang"></select>
+      <p class="hint" id="lang-note"></p>
+    </div>
+
     <section class="panel voice" aria-labelledby="voice-title">
       <svg class="hero-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
       <h2 class="hero-title" id="voice-title">押して、話す。</h2>
-      <p class="hero-body">日本語で話すと、台湾華語とカタカナの読みに。相手に話してもらうと、日本語の意味と返事の候補が3つ出ます。</p>
+      <p class="hero-body" id="hero-body">日本語で話すと、台湾華語とカタカナの読みに。相手に話してもらうと、日本語の意味と返事の候補が3つ出ます。</p>
       <button type="button" class="mic" id="mic" data-state="idle">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm6-3a6 6 0 0 1-12 0M12 18v3"/></svg>
         <span id="mic-label">押して話す</span>
@@ -390,7 +406,7 @@ input[type="password"], select {
         <span>マイク使用中</span>
         <span class="meter" aria-hidden="true"><span id="mic-level"></span></span>
       </div>
-      <p class="hint" lang="zh-Hant-TW">按下按鈕後，請對著手機說話。聲音會傳送到 AI 服務進行翻譯。</p>
+      <p class="hint" id="notice" lang="zh-Hant-TW">按下按鈕後，請對著手機說話。聲音會傳送到 AI 服務進行翻譯。</p>
       <div class="out" id="voice-out" aria-live="polite"></div>
     </section>
 
@@ -412,10 +428,10 @@ input[type="password"], select {
     <section class="panel them" aria-labelledby="them-title">
       <h2 id="them-title">
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.500 3.500V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
-        相手の言葉 <span lang="zh-Hant-TW">請對著手機說話</span>
+        相手の言葉 <span id="them-ask" lang="zh-Hant-TW">請對著手機說話</span>
       </h2>
       <textarea id="them-text" rows="2" lang="zh-Hant-TW" autocomplete="off" placeholder="請說話，或在這裡輸入"></textarea>
-      <p class="hint">キーボードを中国語（繁体字）に切り替えて、マイクのキーで相手に話してもらいます。</p>
+      <p class="hint" id="them-hint">キーボードを中国語（繁体字）に切り替えて、マイクのキーで相手に話してもらいます。</p>
       <div class="row">
         <button type="button" class="primary" id="them-go">意味と返事を出す</button>
         <button type="button" class="ghost" id="them-clear">消す</button>
@@ -456,6 +472,19 @@ input[type="password"], select {
         <p class="hint">鍵はこの端末の中だけに保存され、選んだ AI のサービスにだけ送られます。</p>
       </div>
       <label><input type="checkbox" id="auto" checked> 入力が止まったら自動で訳す</label>
+      <div class="field">
+        <label for="pause">話し終わりとみなす無音の長さ</label>
+        <select id="pause">
+          <option value="600">短い（0.6秒）　速いが、途中で切れやすい</option>
+          <option value="850" selected>ふつう（0.85秒）</option>
+          <option value="1300">長い（1.3秒）　ゆっくり話す相手向け</option>
+        </select>
+      </div>
+      <div class="field">
+        <p class="legend">返事までの秒数</p>
+        <p class="hint" id="times-summary"></p>
+        <div class="row"><button type="button" class="ghost" id="times-clear" hidden>計測を消す</button></div>
+      </div>
       <fieldset>
         <legend>話し方</legend>
         <label><input type="radio" name="tone" id="tone-polite" value="polite" checked> ていねい（お店・初対面）</label>
@@ -466,20 +495,24 @@ input[type="password"], select {
       </div>
       <details>
         <summary>読み方と声調</summary>
-        <p>カタカナは発音の目安です。文字の上の印のとおりに、音の高さを変えて読みます。</p>
+        <p>カタカナは発音の目安です。文字の上の印のとおりに、音の高さや強さを変えて読みます。台湾華語と中国語の読みはこのページの変換表で付け、それ以外の言葉は AI が付けます。</p>
         <dl class="tones">
           <dt>→</dt><dd>高く平らに</dd>
           <dt>↗</dt><dd>下から上げる</dd>
           <dt>低</dt><dd>低く抑える</dd>
           <dt>↘</dt><dd>高いところから一気に下げる</dd>
           <dt>軽</dt><dd>軽く短く</dd>
+          <dt>高</dt><dd>高く</dd>
+          <dt>↘↗</dt><dd>下げてから上げる</dd>
+          <dt>●</dt><dd>その音を強く言う（英語など）</dd>
         </dl>
       </details>
       <details>
         <summary>使い方</summary>
         <ol>
+          <li>上の「相手の言葉」を選びます。相手が先に別の言葉で話した場合は、自動で切り替わります。</li>
           <li>「押して話す」を押して、日本語で言いたいことを話します。出てきたカタカナを読みます。</li>
-          <li>相手が話すときも、同じボタンを押して iPhone に向かって話してもらいます。日本語の意味と、返事の候補が3つ出ます。</li>
+          <li>相手が話すときも、同じボタンを押して iPhone に向かって話してもらいます。日本語の意味が先に出て、返事の候補が1つずつ足されます。待つあいだは「待つあいだの一言」を言えます。</li>
           <li>通じにくいときは「音を聞く」で聞かせるか、「相手に見せる」で大きな文字を見せます。</li>
           <li>声が使えない場所では、下の入力欄に文字で入れても同じように使えます。</li>
         </ol>
