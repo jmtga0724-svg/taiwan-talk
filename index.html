@@ -243,6 +243,7 @@ button.ghost { background: color-mix(in srgb, var(--accent) 13%, transparent); c
 .reading { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: flex-end; }
 .word { display: inline-flex; gap: 3px; align-items: flex-end; }
 .word.literal { font-size: 1.3rem; font-weight: 700; padding-bottom: 1.5rem; }
+.pause { align-self: stretch; flex: none; width: 2px; margin: 2px -5px; border-radius: 1px; background: var(--muted); opacity: 0.45; }
 .syl { display: inline-flex; flex-direction: column; align-items: center; min-width: 1.6rem; }
 .syl .tone { font-style: normal; font-size: 0.875rem; line-height: 1.1; font-weight: 700; color: var(--teal); min-height: 0.95rem; }
 .syl b { font-size: 1.45rem; line-height: 1.25; font-weight: 700; white-space: nowrap; }
@@ -516,6 +517,7 @@ input[type="password"], select {
           <dt>高</dt><dd>高く</dd>
           <dt>↘↗</dt><dd>下げてから上げる</dd>
           <dt>●</dt><dd>その音を強く言う（英語など）</dd>
+          <dt>｜</dt><dd>ここで一息つく（文の読点の位置）</dd>
         </dl>
       </details>
       <details>

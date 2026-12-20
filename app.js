@@ -227,12 +227,14 @@
     const read = TWKana.read(withHan, item.zh);
     const tag = tagOf(item.lang);
     const box = el('div', 'reading');
+    const rest = restsOf(item, chunks);
     let index = 0;
     let incomplete = false;
-    for (const chunk of chunks) {
+    for (let n = 0; n < chunks.length; n++) {
+      const chunk = chunks[n];
       const isHan = !chunk.literal && HAN.test(chunk.zh || '');
       if (!isHan) {
-        if (/[A-Za-z0-9]/.test(chunk.zh || '')) box.append(el('span', 'word literal', chunk.zh));
+        if (/[A-Za-z0-9]/.test(chunk.zh || '')) { box.append(el('span', 'word literal', chunk.zh)); if (rest[n]) box.append(pauseMark()); }
         continue;
       }
       const result = read[index++];
@@ -259,9 +261,18 @@
         }
       }
       box.append(word);
+      if (rest[n]) box.append(pauseMark());
     }
     if (hanOnly(item.zh) !== hanOnly(withHan.map((c) => c.zh).join(''))) incomplete = true;
     return { box, incomplete };
+  }
+  // A thin bar where the reader can take a breath: wherever the sentence itself has a comma.
+  const restsOf = (item, chunks) => TWPrompts.breaks(item.zh, chunks.map((c) => c.zh));
+  function pauseMark() {
+    const bar = el('span', 'pause');
+    bar.title = 'ここで一息';
+    bar.setAttribute('aria-hidden', 'true');
+    return bar;
   }
   // Every other language: the katakana and the marks come from the AI, word by word.
   function readingWorld(item) {
@@ -269,7 +280,9 @@
     const tag = tagOf(item.lang);
     const box = el('div', 'reading');
     let incomplete = !chunks.length;
-    for (const chunk of chunks) {
+    const rest = restsOf(item, chunks);
+    for (let n = 0; n < chunks.length; n++) {
+      const chunk = chunks[n];
       const word = el('span', 'word stack');
       const row = el('span', 'syls');
       if (chunk.syl && chunk.syl.length) {
@@ -292,6 +305,7 @@
       written.dir = 'auto';
       word.append(row, written);
       box.append(word);
+      if (rest[n]) box.append(pauseMark());
     }
     return { box, incomplete };
   }
