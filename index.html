@@ -344,6 +344,10 @@ details li { margin: 4px 0; }
 .syls .syl { min-width: 0; }
 .syl b.strong { color: var(--teal); }
 .timing { font-variant-numeric: tabular-nums; }
+.rate { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.rate:empty { display: none; }
+.rate .hint { flex: 1 0 100%; margin: 0; }
+.rate button { flex: 1 1 40%; }
 .keybox { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .keybox label { font-weight: 600; font-size: 0.9375rem; min-height: 0; }
 input[type="password"], select {
@@ -484,6 +488,13 @@ input[type="password"], select {
         <p class="legend">返事までの秒数</p>
         <p class="hint" id="times-summary"></p>
         <div class="row"><button type="button" class="ghost" id="times-clear" hidden>計測を消す</button></div>
+      </div>
+      <div class="field">
+        <p class="legend">現地での記録（任意）</p>
+        <label><input type="checkbox" id="field" checked> 答えの下に「通じた？」のボタンを出す</label>
+        <p class="hint" id="field-summary"></p>
+        <div class="row"><button type="button" class="ghost" id="field-copy" hidden>記録をコピー</button><button type="button" class="ghost" id="field-clear" hidden>記録を消す</button></div>
+        <p class="hint">残すのは結果の種類と秒数だけで、この端末の中に置きます。話した内容や声は残しません。</p>
       </div>
       <fieldset>
         <legend>話し方</legend>

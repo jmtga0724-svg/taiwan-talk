@@ -74,13 +74,15 @@
   // Everything in `state` may be handed to the page host to survive a reload.
   // The key is deliberately not in it.
   const state = {
-    me: '', them: '', scene: 'chat', tone: 'polite', auto: true, lang: 'zh-TW', pause: 850,
+    me: '', them: '', scene: 'chat', tone: 'polite', auto: true, lang: 'zh-TW', pause: 850, field: true,
     tab: 'talk', cat: 'basic', history: [],
     out: { voice: null, me: null, them: null, next: null },
   };
   const lastRun = { me: '', them: '' };
   const running = { voice: null, me: null, them: null, next: null };
   const timings = { voice: null, me: null, them: null, next: null };
+  // When each finished answer appeared, and how the user rated it afterwards.
+  const shown = { voice: null, me: null, them: null, next: null };
   let choice = TWEngine.MODELS[0]; // [provider, model id, name, note]
   let key = '';                    // the key for the chosen provider
   let sample = null;
@@ -96,7 +98,7 @@
   function savePrefs() {
     try {
       localStorage.setItem('tw-talk-prefs', JSON.stringify({
-        scene: state.scene, tone: state.tone, auto: state.auto, cat: state.cat, lang: state.lang, pause: state.pause,
+        scene: state.scene, tone: state.tone, auto: state.auto, cat: state.cat, lang: state.lang, pause: state.pause, field: state.field,
       }));
     } catch (e) { /* storage may be unavailable */ }
   }
@@ -109,6 +111,7 @@
       if (TW_PHRASES.some((g) => g.id === saved.cat)) state.cat = saved.cat;
       if (TWPrompts.lang(saved.lang)) state.lang = saved.lang;
       if (PAUSES.includes(saved.pause)) state.pause = saved.pause;
+      if (typeof saved.field === 'boolean') state.field = saved.field;
       const savedModel = localStorage.getItem('tw-talk-model');
       choice = TWEngine.MODELS.find((m) => m[1] === savedModel) || TWEngine.MODELS[0];
       key = hosted ? '' : readKey();
@@ -370,6 +373,7 @@
     } catch (e) { return []; }
   }
   function logTiming(timing, voice) {
+    shown[voice ? 'voice' : timing.kind] = { at: now(), kind: timing.kind, voice, rated: '', id: '' };
     const list = readTimes();
     list.push({
       k: timing.kind, v: voice ? 1 : 0, w: Math.round(timing.wait),
@@ -378,6 +382,62 @@
     });
     try { localStorage.setItem('tw-talk-times', JSON.stringify(list.slice(-60))); } catch (e) { /* not kept */ }
     renderTimes();
+  }
+  // ---------- field record: only the outcome and the seconds, never what was said ----------
+  const OUTCOMES = [['ok', '通じた'], ['again', '聞き返された'], ['no', '通じなかった'], ['quit', '使うのをやめた']];
+  function readField() {
+    try {
+      const list = JSON.parse(localStorage.getItem('tw-talk-field') || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function writeField(list) {
+    try { localStorage.setItem('tw-talk-field', JSON.stringify(list.slice(-400))); } catch (e) { /* not kept */ }
+    renderField();
+  }
+  function rateBar(slot) {
+    const mark = shown[slot];
+    const box = el('div', 'rate');
+    if (!state.field || !mark) return box;
+    if (mark.rated) {
+      box.append(el('p', 'hint', '記録しました：' + OUTCOMES.find((item) => item[0] === mark.rated)[1]));
+      const undo = el('button', 'ghost', '取り消す');
+      undo.type = 'button';
+      undo.addEventListener('click', () => {
+        writeField(readField().filter((row) => row.id !== mark.id));
+        mark.rated = '';
+        renderOut(slot);
+      });
+      box.append(undo);
+      return box;
+    }
+    box.append(el('p', 'hint', '言ってみて、どうでしたか（任意）'));
+    for (const [code, label] of OUTCOMES) {
+      const button = el('button', 'ghost', label);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        mark.rated = code;
+        mark.id = Date.now() + '-' + Math.round(now());
+        const list = readField();
+        list.push({ id: mark.id, o: code, s: Math.round((now() - mark.at) / 100) / 10, k: mark.kind, v: mark.voice ? 1 : 0, lang: state.lang, ai: key ? choice[1] : 'claude', at: Date.now() });
+        writeField(list);
+        renderOut(slot);
+      });
+      box.append(button);
+    }
+    return box;
+  }
+  function renderField() {
+    const list = readField();
+    const count = (code) => list.filter((row) => row.o === code).length;
+    const said = list.length - count('quit');
+    const sorted = list.map((row) => row.s).sort((x, y) => x - y);
+    $('field-summary').textContent = list.length
+      ? OUTCOMES.map(([code, label]) => label + ' ' + count(code)).join('　／　') + '　｜　言った ' + said + ' 回のうち通じた ' + count('ok') + ' 回'
+        + (said ? '（' + Math.round(100 * count('ok') / said) + '%）' : '') + '　｜　答えが出てから記録までの中央値 ' + sorted[Math.floor((sorted.length - 1) / 2)] + ' 秒'
+      : 'まだ記録がありません。';
+    $('field-copy').hidden = !list.length;
+    $('field-clear').hidden = !list.length;
   }
   function renderTimes() {
     const list = readTimes();
@@ -644,6 +704,7 @@
     }
     drawInto(out, kind, data, false);
     if (timings[kind]) out.append(el('p', 'hint timing', timingText(timings[kind])));
+    out.append(rateBar(kind));
   }
   function renderHistory() {
     const box = $('history');
@@ -742,6 +803,8 @@
     $('tone-polite').checked = state.tone !== 'friend';
     $('tone-friend').checked = state.tone === 'friend';
     $('pause').value = String(state.pause);
+    $('field').checked = state.field;
+    renderField();
     const select = $('or-model');
     select.replaceChildren();
     for (const entry of TWEngine.MODELS) {
@@ -827,6 +890,22 @@
     $('pause').addEventListener('change', (event) => {
       const value = Number(event.target.value);
       if (PAUSES.includes(value)) { state.pause = value; savePrefs(); }
+    });
+    $('field').addEventListener('change', (event) => {
+      state.field = event.target.checked;
+      savePrefs();
+      for (const slot of ['voice', 'me', 'them', 'next']) renderOut(slot);
+    });
+    $('field-clear').addEventListener('click', () => {
+      try { localStorage.removeItem('tw-talk-field'); } catch (e) { /* ignore */ }
+      for (const slot of ['voice', 'me', 'them', 'next']) { if (shown[slot]) shown[slot].rated = ''; renderOut(slot); }
+      renderField();
+      flash('記録を消しました。');
+    });
+    $('field-copy').addEventListener('click', () => {
+      const lines = ['日時,結果,秒,種類,声,言語,AI'].concat(readField().map((row) => [new Date(row.at).toISOString(), row.o, row.s, row.k, row.v, row.lang, row.ai].join(',')));
+      (navigator.clipboard ? navigator.clipboard.writeText(lines.join('\n')) : Promise.reject(new Error('no clipboard')))
+        .then(() => flash('記録をコピーしました。'), () => flash('コピーできませんでした。'));
     });
     $('times-clear').addEventListener('click', () => {
       try { localStorage.removeItem('tw-talk-times'); } catch (e) { /* ignore */ }
